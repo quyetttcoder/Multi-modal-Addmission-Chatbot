@@ -1,6 +1,6 @@
 # Multi-Modal University Admission RAG Chatbot
 
-An advanced, production-grade multi-modal Retrieval-Augmented Generation (RAG) chatbot designed for university admissions consultation. The system supports multi-modal interactions, allowing prospective students to query via text, upload academic records (transcript images), use voice input, and receive both text and synthetic speech responses.
+An advanced, production-grade multi-modal Retrieval-Augmented Generation (RAG) chatbot designed for university admissions consultation. The system supports multi-modal interactions, allowing prospective students to query via text, upload academic records (transcript images), use voice input, and receive both text and synthetic speech responses. For speech recognition, the system integrates Vietnote-ASR, an external Automatic Speech Recognition (ASR) solution for converting Vietnamese speech into text. A dedicated stt_server.py module in the backend directory establishes a WebSocket connection to facilitate real-time audio streaming and speech-to-text communication between the client and the ASR service.
 
 ## Architecture & Workflow
 
@@ -55,33 +55,15 @@ The core conversational engine is orchestrated using **LangGraph** and **LangCha
 5. **`retrieve_new_docs`**: Searches Qdrant with the rewritten query, retrieves up to 10 documents, and stores the resulting context in the graph state before relevance grading.
 6. **`generate_answer`**: Synthesizes the final response for the user based on verified context.
 
-## Key Features
-
-- **Multi-Modal Capabilities**: Supports image processing (e.g., transcript evaluation) via `qwen/qwen3-vl-32b-instruct` through OpenRouter API.
-- **Voice Integration**: Speech-to-Text (STT) powered by `google/chirp-3` via OpenRouter API and Text-to-Speech (TTS) utilizing ElevenLabs (`eleven_flash_v2_5`).
-- **Advanced Retrieval System**: Built on **Qdrant** vector database utilizing LLM-driven intelligent chunking, hybrid-search mechanisms, and top-$k=10$ document retrieval.
-- **Robust State Management**: Powered by LangGraph's `StateGraph` and `MemorySaver` checkpointing for multi-turn conversation persistence.
-
 ## Performance Benchmarks
 
 - **Standard Response (No Retrieval)**: ~2 - 4 seconds.
 - **Complex Multi-Step Retrieval (With Query Rewriting & Document Grading)**: ~4 - 8 seconds.
 
-## Tech Stack
-
-- **Orchestration**: LangChain, LangGraph
-- **Vector Database**: Qdrant
-- **Backend**: FastAPI, Python
-- **Frontend**: Next.js, TypeScript
-- **APIs & Models**: 
-  - Vision Model: `qwen/qwen3-vl-32b-instruct` (via OpenRouter)
-  - STT Model: `google/chirp-3` (via OpenRouter)
-  - TTS Model: `eleven_flash_v2_5` (ElevenLabs)
-
 ## Project Structure
 
 ```text
-├── chatbot_backend/
+├── backend/
 │   ├── agent/
 │   │   ├── nodes/
 │   │   │   ├── gen_query_or_response.py
@@ -104,24 +86,25 @@ The core conversational engine is orchestrated using **LangGraph** and **LangCha
 │   │   ├── create_db.py
 │   │   └── documents_metadata.py
 │   ├── main.py
+│   ├── voice_reduce_api.py
+│   ├── stt_server.py
 │   └── voice.py
-├── chatbot_mit_fe/
-│   └── Chatbot_MIT/
-│       └── my-app/
-│           ├── app/
-│           │   ├── components/
-│           │   │   ├── Conversation.tsx
-│           │   │   ├── Dialog.tsx
-│           │   │   ├── PreviewImage.tsx
-│           │   │   └── VoiceRecognite.tsx
-│           │   ├── globals.css
-│           │   ├── layout.tsx
-│           │   └── page.tsx
-│           ├── public/
-│           ├── package.json
-│           ├── next.config.ts
-│           ├── postcss.config.mjs
-│           └── tsconfig.json
+├── frontend/
+│     ├── app/
+│     │   ├── components/
+│     │   │   ├── Conversation.tsx
+│     │   │   ├── Dialog.tsx
+│     │   │   ├── PreviewImage.tsx
+│     │   │   └── VoiceRecognite.tsx
+│     │   ├── globals.css
+│     │   ├── layout.tsx
+│     │   └── page.tsx
+│     ├── public/
+│     │   ├── pcm_processor.js
+│     ├── package.json
+│     ├── next.config.ts
+│     ├── postcss.config.mjs
+│     └── tsconfig.json
 ├── .gitignore
 └── README.md
 ```
@@ -157,12 +140,36 @@ The core conversational engine is orchestrated using **LangGraph** and **LangCha
    ```bash
    python -m chatbot_backend.main
    ```
+5. Run Vietnote-ASR server (Optional):
+
+   First, clone repo in this link https://github.com/kaisye/vietnote-asr and follow the instruction:
+   ```bash
+   git clone https://github.com/kaisye/vietnote-asr && cd vietnote-asr
+   pip install -e ".[asr]"
+   ```
+   
+   If you encounter issues downloading files when running the command:
+   ```bash
+   bash scripts/download_models.sh streaming/int8
+   ```
+   
+   Try this url path https://huggingface.co/Kaisye/VietNote-Zipformer-78M-Streaming/tree/main/streaming/fp32, download all files and
+   create a folder named "models/streaming/fp32".
+   Download "token.txt" and "bpe.model" at https://huggingface.co/Kaisye/VietNote-Zipformer-78M-Streaming/blob/main and place it in folder "models".
+   Another file to download is silero_vad.onnx at https://github.com/snakers4/silero-vad/blob/master/src/silero_vad/data/silero_vad.onnx, placed in folder "models".
+   
+   Use this command to run STT server:
+   ```bash
+   uvicorn stt_server:app --host 127.0.0.1 --port 8000
+   ```
+
+   If want to use Openrouter API, change import from "voice_reduce_api" to "voice" at file "backend/main.py".
 
 ### Frontend Setup
 
 1. Navigate to the frontend directory:
    ```bash
-   cd .\chatbot_mit_fe\Chatbot_MIT\my-app\
+   cd .\fronted\
    ```
 2. Install dependencies:
    ```bash
